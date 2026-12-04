@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-04 21:00:59",
+  "dataset": {
+    "train_samples": 37796,
+    "test_samples": 9450,
+    "n_features": 178,
+    "n_classes": 40
+  },
+  "selected_model": "CatBoost",
+  "selection_criteria": "Selected strictly from TreeSHAP-compatible tree ensembles by prioritizing Top-3 Differential Accuracy, Top-1 Accuracy, Macro F1-Score, and real-time SHAP/training efficiency.",
+  "models": [
+    {
+      "model": "Logistic Regression",
+      "category": "Linear Baseline",
+      "top1_accuracy": 94.06,
+      "top3_accuracy": 99.78,
+      "macro_f1": 94.13,
+      "training_time_sec": 21.68,
+      "treeshap_latency_sec": null,
+      "treeshap_compatible": false,
+      "is_selected": false
+    },
+    {
+      "model": "Random Forest",
+      "category": "Bagging Tree Ensemble",
+      "top1_accuracy": 91.42,
+      "top3_accuracy": 96.84,
+      "macro_f1": 91.75,
+      "training_time_sec": 1.01,
+      "treeshap_latency_sec": 0.0653,
+      "treeshap_compatible": true,
+      "is_selected": false
+    },
+    {
+      "model": "Gradient Boosting",
+      "category": "Histogram Boosting",
+      "top1_accuracy": 93.48,
+      "top3_accuracy": 99.76,
+      "macro_f1": 93.61,
+      "training_time_sec": 64.94,
+      "treeshap_latency_sec": 0.0822,
+      "treeshap_compatible": true,
+      "is_selected": false
+    },
+    {
+      "model": "XGBoost",
+      "category": "Extreme Gradient Boosting",
+      "top1_accuracy": 93.07,
+      "top3_accuracy": 99.75,
+      "macro_f1": 93.2,
+      "training_time_sec": 19.05,
+      "treeshap_latency_sec": 0.0256,
+      "treeshap_compatible": true,
+      "is_selected": false
+    },
+    {
+      "model": "LightGBM",
+      "category": "Leaf-Wise Boosting",
+      "top1_accuracy": 93.27,
+      "top3_accuracy": 99.72,
+      "macro_f1": 93.39,
+      "training_time_sec": 12.35,
+      "treeshap_latency_sec": 0.125,
+      "treeshap_compatible": true,
+      "is_selected": false
+    },
+    {
+      "model": "CatBoost",
+      "category": "Oblivious Tree Boosting",
+      "top1_accuracy": 94.07,
+      "top3_accuracy": 99.8,
+      "macro_f1": 94.13,
+      "training_time_sec": 40.25,
+      "treeshap_latency_sec": 0.0272,
+      "treeshap_compatible": true,
+      "is_selected": true
+    },
+    {
+      "model": "MLP Classifier",
+      "category": "Neural Network (DL Baseline)",
+      "top1_accuracy": 94.31,
+      "top3_accuracy": 99.88,
+      "macro_f1": 94.4,
+      "training_time_sec": 15.06,
+      "treeshap_latency_sec": null,
+      "treeshap_compatible": false,
+      "is_selected": false
+    }
+  ]
+}

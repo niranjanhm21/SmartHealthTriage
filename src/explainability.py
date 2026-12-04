@@ -9,7 +9,8 @@ import matplotlib.pyplot as plt
 
 # Paths
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-MODEL_PATH = os.path.join(BASE_DIR, 'models', 'random_forest_model.joblib')
+MODEL_PATH = os.path.join(BASE_DIR, 'models', 'best_model.joblib')
+FALLBACK_MODEL_PATH = os.path.join(BASE_DIR, 'models', 'random_forest_model.joblib')
 ENCODER_PATH = os.path.join(BASE_DIR, 'models', 'label_encoder.joblib')
 FEATURE_PATH = os.path.join(BASE_DIR, 'datasets', 'symptom_features.txt')
 
@@ -22,11 +23,12 @@ _features = None
 def get_explainer():
     global _rf_model, _label_encoder, _explainer, _features
     if _rf_model is None:
-        _rf_model = joblib.load(MODEL_PATH)
+        model_to_load = MODEL_PATH if os.path.exists(MODEL_PATH) else FALLBACK_MODEL_PATH
+        _rf_model = joblib.load(model_to_load)
         _label_encoder = joblib.load(ENCODER_PATH)
         with open(FEATURE_PATH, 'r') as f:
             _features = [line.strip() for line in f if line.strip()]
-        # TreeExplainer is fast and exact for tree ensembles
+        # TreeExplainer is fast and exact for tree ensembles (CatBoost, XGBoost, LightGBM, RF, HistGB)
         _explainer = shap.TreeExplainer(_rf_model)
     return _rf_model, _label_encoder, _explainer, _features
 

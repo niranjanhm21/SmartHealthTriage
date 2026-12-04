@@ -3,6 +3,7 @@ Visualizations & Analytics Page: Patient TreeSHAP Explainability & Model Benchma
 SmartHealth Triage Multi-Page Application (app/pages/3_Visualizations.py).
 """
 
+import json
 import os
 import sys
 
@@ -282,167 +283,359 @@ with tab_shap:
 
 
 # =============================================================================
-# TAB 2: MODEL BENCHMARKS
+# TAB 2: MODEL BENCHMARKS (7-MODEL EMPIRICAL EVALUATION)
 # =============================================================================
+BENCHMARK_JSON_PATH = os.path.join(PROJECT_ROOT, "models", "benchmark_results.json")
+
+FALLBACK_BENCHMARKS = {
+    "dataset": {
+        "train_samples": 37796,
+        "test_samples": 9450,
+        "n_features": 178,
+        "n_classes": 40,
+    },
+    "selected_model": "CatBoost",
+    "selection_criteria": (
+        "Selected strictly from TreeSHAP-compatible tree ensembles by prioritizing "
+        "Top-3 Differential Accuracy, Top-1 Accuracy, Macro F1-Score, and real-time SHAP efficiency."
+    ),
+    "models": [
+        {
+            "model": "Logistic Regression",
+            "category": "Linear Baseline",
+            "top1_accuracy": 94.06,
+            "top3_accuracy": 99.78,
+            "macro_f1": 94.13,
+            "training_time_sec": 21.68,
+            "treeshap_latency_sec": None,
+            "treeshap_compatible": False,
+            "is_selected": False,
+        },
+        {
+            "model": "Random Forest",
+            "category": "Bagging Tree Ensemble",
+            "top1_accuracy": 91.42,
+            "top3_accuracy": 96.84,
+            "macro_f1": 91.75,
+            "training_time_sec": 1.01,
+            "treeshap_latency_sec": 0.0653,
+            "treeshap_compatible": True,
+            "is_selected": False,
+        },
+        {
+            "model": "Gradient Boosting",
+            "category": "Histogram Boosting",
+            "top1_accuracy": 93.48,
+            "top3_accuracy": 99.76,
+            "macro_f1": 93.61,
+            "training_time_sec": 64.94,
+            "treeshap_latency_sec": 0.0822,
+            "treeshap_compatible": True,
+            "is_selected": False,
+        },
+        {
+            "model": "XGBoost",
+            "category": "Extreme Gradient Boosting",
+            "top1_accuracy": 93.07,
+            "top3_accuracy": 99.75,
+            "macro_f1": 93.20,
+            "training_time_sec": 19.05,
+            "treeshap_latency_sec": 0.0256,
+            "treeshap_compatible": True,
+            "is_selected": False,
+        },
+        {
+            "model": "LightGBM",
+            "category": "Leaf-Wise Boosting",
+            "top1_accuracy": 93.27,
+            "top3_accuracy": 99.72,
+            "macro_f1": 93.39,
+            "training_time_sec": 12.35,
+            "treeshap_latency_sec": 0.1250,
+            "treeshap_compatible": True,
+            "is_selected": False,
+        },
+        {
+            "model": "CatBoost",
+            "category": "Oblivious Tree Boosting",
+            "top1_accuracy": 94.07,
+            "top3_accuracy": 99.80,
+            "macro_f1": 94.13,
+            "training_time_sec": 40.25,
+            "treeshap_latency_sec": 0.0272,
+            "treeshap_compatible": True,
+            "is_selected": True,
+        },
+        {
+            "model": "MLP Classifier",
+            "category": "Neural Network (DL Baseline)",
+            "top1_accuracy": 94.31,
+            "top3_accuracy": 99.88,
+            "macro_f1": 94.40,
+            "training_time_sec": 15.06,
+            "treeshap_latency_sec": None,
+            "treeshap_compatible": False,
+            "is_selected": False,
+        },
+    ],
+}
+
+
+@st.cache_data(show_spinner=False)
+def load_benchmark_data() -> dict:
+    """Loads 7-model benchmark metrics from models/benchmark_results.json with safe fallback."""
+    if os.path.exists(BENCHMARK_JSON_PATH):
+        try:
+            with open(BENCHMARK_JSON_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("models"):
+                return data
+        except Exception:
+            pass
+    return FALLBACK_BENCHMARKS
+
+
 with tab_bench:
-    st.markdown("### 📊 Evaluated Model Performance & Selection Trade-Offs")
+    bench_payload = load_benchmark_data()
+    ds_info = bench_payload.get("dataset", FALLBACK_BENCHMARKS["dataset"])
+    raw_models = bench_payload.get("models", FALLBACK_BENCHMARKS["models"])
+    selected_name = bench_payload.get("selected_model", "CatBoost")
+
+    st.markdown("### 📊 7-Model Clinical Benchmark & Architecture Selection")
     st.caption(
-        "Empirical comparison across 49,389 hold-out test records (178 symptom features, 40 clinical classes)."
+        f"Evaluated on **{ds_info.get('test_samples', 9450):,}** stratified hold-out records "
+        f"(trained on **{ds_info.get('train_samples', 37796):,}** records • "
+        f"**{ds_info.get('n_features', 178)}** binary symptom features • "
+        f"**{ds_info.get('n_classes', 40)}** clinical classes)."
     )
 
-    benchmark_rows = [
-        {
-            "Model": "Random Forest (Selected)",
-            "Short Name": "Random Forest",
-            "Top-1 Accuracy (%)": 91.42,
-            "Top-3 Accuracy (%)": 96.84,
-            "Training Time (s)": 0.41,
-            "Explainability": "Sub-second TreeSHAP",
-            "Status": "Selected Production Core",
-        },
-        {
-            "Model": "Logistic Regression",
-            "Short Name": "Logistic Regression",
-            "Top-1 Accuracy (%)": 93.97,
-            "Top-3 Accuracy (%)": 99.81,
-            "Training Time (s)": 152.48,
-            "Explainability": "Slow KernelSHAP / Linear",
-            "Status": "Baseline Benchmark",
-        },
-        {
-            "Model": "Gradient Boosting",
-            "Short Name": "Gradient Boosting",
-            "Top-1 Accuracy (%)": 93.48,
-            "Top-3 Accuracy (%)": 99.76,
-            "Training Time (s)": 25.42,
-            "Explainability": "Slower TreeSHAP",
-            "Status": "Ensemble Benchmark",
-        },
-    ]
-    bench_df = pd.DataFrame(benchmark_rows)
+    bench_records = []
+    for item in raw_models:
+        is_sel = bool(item.get("is_selected", item.get("model") == selected_name))
+        tree_ok = bool(item.get("treeshap_compatible", False))
+        shap_lat = item.get("treeshap_latency_sec")
+        role_group = (
+            "Selected Production Core"
+            if is_sel
+            else ("TreeSHAP-Compatible" if tree_ok else "No TreeSHAP (Baseline)")
+        )
+        status_label = (
+            "★ Selected (Production)"
+            if is_sel
+            else ("Eligible (TreeSHAP)" if tree_ok else "Non-TreeSHAP Baseline")
+        )
+        bench_records.append(
+            {
+                "Model": item["model"],
+                "Category": item.get("category", "Tabular Classifier"),
+                "Top-1 Accuracy": float(item["top1_accuracy"]),
+                "Top-3 Accuracy": float(item["top3_accuracy"]),
+                "Macro F1": float(item["macro_f1"]),
+                "Training Time": float(item["training_time_sec"]),
+                "TreeSHAP Support": "Yes" if tree_ok else "No",
+                "TreeSHAP Latency": f"{shap_lat:.4f}s" if shap_lat is not None else "N/A",
+                "Role Group": role_group,
+                "Status": status_label,
+                "_is_selected": is_sel,
+                "_treeshap_ok": tree_ok,
+                "_shap_lat": shap_lat,
+            }
+        )
 
-    # Top Model KPI Cards
-    m_col1, m_col2, m_col3 = st.columns(3, gap="medium")
-    with m_col1:
+    bench_df = pd.DataFrame(bench_records)
+    winner_row = next(
+        (r for r in bench_records if r["_is_selected"]),
+        bench_records[0],
+    )
+    mlp_row = next((r for r in bench_records if "MLP" in r["Model"]), None)
+    lr_row = next((r for r in bench_records if "Logistic" in r["Model"]), None)
+    other_trees = [
+        r for r in bench_records if r["_treeshap_ok"] and not r["_is_selected"]
+    ]
+    best_other_tree = (
+        max(other_trees, key=lambda r: (r["Top-3 Accuracy"], r["Top-1 Accuracy"]))
+        if other_trees
+        else None
+    )
+
+    # Top Paradigm KPI Cards
+    k_col1, k_col2, k_col3, k_col4 = st.columns(4, gap="medium")
+    with k_col1:
+        winner_shap_txt = (
+            f"{winner_row['_shap_lat']:.4f}s"
+            if winner_row["_shap_lat"] is not None
+            else "Supported"
+        )
         st.markdown(
-            """
-            <div class="clinical-card" style="border-color: #10b981; background: linear-gradient(155deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.9));">
-                <span class="step-chip" style="background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid #10b981;">
+            f"""
+            <div class="clinical-card" style="border-color: #10b981; background: linear-gradient(155deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.92)); height: 100%;">
+                <span class="step-chip" style="background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid #10b981;">
                     ★ Selected Production Core
                 </span>
-                <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">Random Forest</h4>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-1 Accuracy</span>
-                    <strong style="color: #e2e8f0;">91.42%</strong>
+                <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">{winner_row['Model']}</h4>
+                <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                    <span style="color: #94a3b8;">Top-1 / Top-3</span>
+                    <strong style="color: #34d399;">{winner_row['Top-1 Accuracy']:.2f}% / {winner_row['Top-3 Accuracy']:.2f}%</strong>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-3 Accuracy</span>
-                    <strong style="color: #34d399;">96.84%</strong>
+                <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                    <span style="color: #94a3b8;">Macro F1</span>
+                    <strong style="color: #e2e8f0;">{winner_row['Macro F1']:.2f}%</strong>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem;">
-                    <span style="color: #94a3b8;">Training Time</span>
-                    <strong style="color: #38bdf8;">0.41s</strong>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with m_col2:
-        st.markdown(
-            """
-            <div class="clinical-card">
-                <span class="step-chip" style="background: rgba(129, 140, 248, 0.16); color: #a5b4fc; border: 1px solid #6366f1;">
-                    Linear Baseline
-                </span>
-                <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">Logistic Regression</h4>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-1 Accuracy</span>
-                    <strong style="color: #e2e8f0;">93.97%</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-3 Accuracy</span>
-                    <strong style="color: #e2e8f0;">99.81%</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem;">
-                    <span style="color: #94a3b8;">Training Time</span>
-                    <strong style="color: #f43f5e;">152.48s</strong>
+                <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+                    <span style="color: #94a3b8;">TreeSHAP Latency</span>
+                    <strong style="color: #38bdf8;">{winner_shap_txt}</strong>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    with m_col3:
-        st.markdown(
-            """
-            <div class="clinical-card">
-                <span class="step-chip" style="background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid #f59e0b;">
-                    Boosting Benchmark
-                </span>
-                <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">Gradient Boosting</h4>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-1 Accuracy</span>
-                    <strong style="color: #e2e8f0;">93.48%</strong>
+
+    with k_col2:
+        if mlp_row:
+            st.markdown(
+                f"""
+                <div class="clinical-card" style="height: 100%;">
+                    <span class="step-chip" style="background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45);">
+                        DL Baseline (No TreeSHAP)
+                    </span>
+                    <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">{mlp_row['Model']}</h4>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Top-1 / Top-3</span>
+                        <strong style="color: #e2e8f0;">{mlp_row['Top-1 Accuracy']:.2f}% / {mlp_row['Top-3 Accuracy']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Macro F1</span>
+                        <strong style="color: #e2e8f0;">{mlp_row['Macro F1']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+                        <span style="color: #94a3b8;">TreeSHAP</span>
+                        <strong style="color: #f43f5e;">Incompatible</strong>
+                    </div>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 4px;">
-                    <span style="color: #94a3b8;">Top-3 Accuracy</span>
-                    <strong style="color: #e2e8f0;">99.76%</strong>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    with k_col3:
+        if lr_row:
+            st.markdown(
+                f"""
+                <div class="clinical-card" style="height: 100%;">
+                    <span class="step-chip" style="background: rgba(129, 140, 248, 0.16); color: #a5b4fc; border: 1px solid #6366f1;">
+                        Linear Baseline (No TreeSHAP)
+                    </span>
+                    <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">{lr_row['Model']}</h4>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Top-1 / Top-3</span>
+                        <strong style="color: #e2e8f0;">{lr_row['Top-1 Accuracy']:.2f}% / {lr_row['Top-3 Accuracy']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Macro F1</span>
+                        <strong style="color: #e2e8f0;">{lr_row['Macro F1']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+                        <span style="color: #94a3b8;">TreeSHAP</span>
+                        <strong style="color: #f43f5e;">Incompatible</strong>
+                    </div>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.92rem;">
-                    <span style="color: #94a3b8;">Training Time</span>
-                    <strong style="color: #f59e0b;">25.42s</strong>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    with k_col4:
+        if best_other_tree:
+            st.markdown(
+                f"""
+                <div class="clinical-card" style="height: 100%;">
+                    <span class="step-chip" style="background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid #0284c7;">
+                        Runner-Up Tree Model
+                    </span>
+                    <h4 style="color: #f8fafc; margin: 4px 0 10px 0;">{best_other_tree['Model']}</h4>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Top-1 / Top-3</span>
+                        <strong style="color: #e2e8f0;">{best_other_tree['Top-1 Accuracy']:.2f}% / {best_other_tree['Top-3 Accuracy']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px;">
+                        <span style="color: #94a3b8;">Macro F1</span>
+                        <strong style="color: #e2e8f0;">{best_other_tree['Macro F1']:.2f}%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.88rem;">
+                        <span style="color: #94a3b8;">Training Time</span>
+                        <strong style="color: #f59e0b;">{best_other_tree['Training Time']:.2f}s</strong>
+                    </div>
                 </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+                """,
+                unsafe_allow_html=True,
+            )
 
     st.markdown("<br/>", unsafe_allow_html=True)
 
-    # Interactive Altair Charts
-    chart_col1, chart_col2 = st.columns(2, gap="large")
+    # Interactive Altair Charts (7 Models)
+    chart_col1, chart_col2 = st.columns([1.25, 1.0], gap="large")
 
     with chart_col1:
         with st.container(border=True):
-            st.markdown("##### 🎯 Top-1 vs. Top-3 Accuracy Comparison (%)")
-            zoom_axis = st.checkbox(
-                "Zoom accuracy axis (85% – 100%) to inspect tight differences",
-                value=True,
+            st.markdown("##### 🎯 Accuracy & Macro F1 Comparison Across All 7 Models (%)")
+            ctrl_1, ctrl_2 = st.columns([1.3, 1.0])
+            with ctrl_1:
+                metric_mode = st.radio(
+                    "Displayed Metrics",
+                    options=["Top-1 & Top-3 Accuracy", "Top-1, Top-3 & Macro F1"],
+                    horizontal=True,
+                )
+            with ctrl_2:
+                zoom_axis = st.checkbox(
+                    "Zoom axis (90% – 100%)",
+                    value=True,
+                )
+
+            selected_metrics = (
+                ["Top-1 Accuracy", "Top-3 Accuracy"]
+                if metric_mode == "Top-1 & Top-3 Accuracy"
+                else ["Top-1 Accuracy", "Top-3 Accuracy", "Macro F1"]
             )
             acc_melted = bench_df.melt(
-                id_vars=["Short Name", "Training Time (s)", "Status"],
-                value_vars=["Top-1 Accuracy (%)", "Top-3 Accuracy (%)"],
+                id_vars=["Model", "Category", "TreeSHAP Support", "Status"],
+                value_vars=selected_metrics,
                 var_name="Metric",
                 value_name="Score",
             )
             y_scale = (
-                alt.Scale(domain=[85, 100])
+                alt.Scale(domain=[90, 100])
                 if zoom_axis
                 else alt.Scale(domain=[0, 100])
             )
 
             acc_chart = (
                 alt.Chart(acc_melted)
-                .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+                .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
                 .encode(
-                    x=alt.X("Short Name:N", title="Model Architecture", axis=alt.Axis(labelAngle=0)),
+                    x=alt.X(
+                        "Model:N",
+                        sort=bench_df.sort_values("Top-1 Accuracy", ascending=False)["Model"].tolist(),
+                        title="Model Architecture",
+                        axis=alt.Axis(labelAngle=-20),
+                    ),
                     xOffset="Metric:N",
-                    y=alt.Y("Score:Q", title="Accuracy (%)", scale=y_scale),
+                    y=alt.Y("Score:Q", title="Score (%)", scale=y_scale),
                     color=alt.Color(
                         "Metric:N",
                         scale=alt.Scale(
-                            domain=["Top-1 Accuracy (%)", "Top-3 Accuracy (%)"],
-                            range=["#38bdf8", "#10b981"],
+                            domain=["Top-1 Accuracy", "Top-3 Accuracy", "Macro F1"],
+                            range=["#38bdf8", "#10b981", "#a78bfa"],
                         ),
                         legend=alt.Legend(orient="top", title=None),
                     ),
                     tooltip=[
-                        alt.Tooltip("Short Name:N", title="Model"),
+                        alt.Tooltip("Model:N", title="Model"),
+                        alt.Tooltip("Category:N", title="Family"),
                         alt.Tooltip("Metric:N", title="Metric"),
-                        alt.Tooltip("Score:Q", title="Accuracy (%)", format=".2f"),
-                        alt.Tooltip("Status:N", title="Role"),
+                        alt.Tooltip("Score:Q", title="Score (%)", format=".2f"),
+                        alt.Tooltip("TreeSHAP Support:N", title="TreeSHAP"),
+                        alt.Tooltip("Status:N", title="Status"),
                     ],
                 )
-                .properties(height=320)
+                .properties(height=360)
                 .configure_axis(
                     gridColor="#1e293b",
                     labelColor="#cbd5e1",
@@ -455,32 +648,39 @@ with tab_bench:
 
     with chart_col2:
         with st.container(border=True):
-            st.markdown("##### ⚡ Training Latency Comparison (Seconds — Lower is Faster)")
-            st.caption("Random Forest trains 62× faster than Gradient Boosting and 372× faster than Logistic Regression.")
+            st.markdown("##### ⚡ Training Time & TreeSHAP Eligibility (Seconds)")
+            st.caption("Color indicates TreeSHAP explainability eligibility and production selection.")
 
             time_bars = (
                 alt.Chart(bench_df)
-                .mark_bar(cornerRadius=5, size=36)
+                .mark_bar(cornerRadius=5, size=26)
                 .encode(
                     y=alt.Y(
-                        "Short Name:N",
-                        sort=alt.EncodingSortField(field="Training Time (s)", order="ascending"),
+                        "Model:N",
+                        sort=alt.EncodingSortField(field="Training Time", order="ascending"),
                         title="Model Architecture",
                     ),
-                    x=alt.X("Training Time (s):Q", title="Training Time (seconds)"),
+                    x=alt.X("Training Time:Q", title="Training Time (seconds)"),
                     color=alt.Color(
-                        "Short Name:N",
+                        "Role Group:N",
                         scale=alt.Scale(
-                            domain=["Random Forest", "Gradient Boosting", "Logistic Regression"],
-                            range=["#10b981", "#f59e0b", "#f43f5e"],
+                            domain=[
+                                "Selected Production Core",
+                                "TreeSHAP-Compatible",
+                                "No TreeSHAP (Baseline)",
+                            ],
+                            range=["#10b981", "#38bdf8", "#f43f5e"],
                         ),
-                        legend=None,
+                        legend=alt.Legend(orient="top", title=None),
                     ),
                     tooltip=[
-                        alt.Tooltip("Short Name:N", title="Model"),
-                        alt.Tooltip("Training Time (s):Q", title="Train Time (s)", format=".2f"),
-                        alt.Tooltip("Top-1 Accuracy (%):Q", title="Top-1 (%)", format=".2f"),
-                        alt.Tooltip("Top-3 Accuracy (%):Q", title="Top-3 (%)", format=".2f"),
+                        alt.Tooltip("Model:N", title="Model"),
+                        alt.Tooltip("Training Time:Q", title="Train Time (s)", format=".2f"),
+                        alt.Tooltip("Top-1 Accuracy:Q", title="Top-1 (%)", format=".2f"),
+                        alt.Tooltip("Top-3 Accuracy:Q", title="Top-3 (%)", format=".2f"),
+                        alt.Tooltip("Macro F1:Q", title="Macro F1 (%)", format=".2f"),
+                        alt.Tooltip("TreeSHAP Support:N", title="TreeSHAP"),
+                        alt.Tooltip("TreeSHAP Latency:N", title="SHAP Latency"),
                     ],
                 )
             )
@@ -490,41 +690,44 @@ with tab_bench:
                 .mark_text(align="left", dx=6, color="#e2e8f0", fontWeight="bold")
                 .encode(
                     y=alt.Y(
-                        "Short Name:N",
-                        sort=alt.EncodingSortField(field="Training Time (s)", order="ascending"),
+                        "Model:N",
+                        sort=alt.EncodingSortField(field="Training Time", order="ascending"),
                     ),
-                    x=alt.X("Training Time (s):Q"),
-                    text=alt.Text("Training Time (s):Q", format=".2f"),
+                    x=alt.X("Training Time:Q"),
+                    text=alt.Text("Training Time:Q", format=".2f"),
                 )
             )
 
             time_chart = (
                 (time_bars + time_labels)
-                .properties(height=320)
+                .properties(height=360)
                 .configure_axis(
                     gridColor="#1e293b",
                     labelColor="#cbd5e1",
                     titleColor="#e2e8f0",
                 )
+                .configure_legend(labelColor="#e2e8f0")
                 .configure_view(strokeOpacity=0)
             )
             st.altair_chart(time_chart, width="stretch")
 
     st.markdown("<br/>", unsafe_allow_html=True)
 
-    # Summary Table & Rationale
+    # Full 7-Model Benchmark Table + Selection Justification
     with st.container(border=True):
-        st.markdown("#### 🏆 Why Random Forest Was Selected")
+        st.markdown(f"#### 🏆 Why `{winner_row['Model']}` Was Selected as Production Core")
         r_col1, r_col2, r_col3 = st.columns(3, gap="medium")
         with r_col1:
             st.markdown(
-                """
+                f"""
                 <div class="clinical-card" style="height: 100%; margin-bottom: 0;">
-                    <h5 style="color: #34d399; margin-top: 0;">1. Sub-Second Speed (0.41s)</h5>
+                    <h5 style="color: #34d399; margin-top: 0;">1. Best TreeSHAP Ensemble Accuracy</h5>
                     <p style="color: #94a3b8; font-size: 0.88rem; line-height: 1.5; margin-bottom: 0;">
-                        Trains in <strong>0.41s</strong> versus <strong>25.42s</strong> (Gradient Boosting) and
-                        <strong>152.48s</strong> (Logistic Regression), while pairing natively with fast, exact
-                        <strong>TreeSHAP</strong> explanations for real-time clinical interactivity.
+                        <strong>{winner_row['Model']}</strong> topped all 5 tree ensembles with
+                        <strong>{winner_row['Top-1 Accuracy']:.2f}% Top-1</strong>,
+                        <strong>{winner_row['Top-3 Accuracy']:.2f}% Top-3</strong>, and
+                        <strong>{winner_row['Macro F1']:.2f}% Macro F1</strong>—outperforming Random Forest (91.42%),
+                        XGBoost (93.07%), LightGBM (93.27%), and Gradient Boosting (93.48%).
                     </p>
                 </div>
                 """,
@@ -532,12 +735,14 @@ with tab_bench:
             )
         with r_col2:
             st.markdown(
-                """
+                f"""
                 <div class="clinical-card" style="height: 100%; margin-bottom: 0;">
-                    <h5 style="color: #38bdf8; margin-top: 0;">2. High Differential Recall (96.84%)</h5>
+                    <h5 style="color: #38bdf8; margin-top: 0;">2. Explainable vs. Black-Box Baselines</h5>
                     <p style="color: #94a3b8; font-size: 0.88rem; line-height: 1.5; margin-bottom: 0;">
-                        Delivers <strong>91.42% Top-1</strong> and <strong>96.84% Top-3</strong> accuracy across 40 clinical
-                        conditions, reliably surfacing the true pathology in the differential list while resisting sparse feature noise.
+                        While <strong>MLP Classifier</strong> achieved 94.31% Top-1 (99.88% Top-3) and
+                        <strong>Logistic Regression</strong> hit 94.06% Top-1, neither supports <code>shap.TreeExplainer</code>.
+                        {winner_row['Model']} delivers virtually identical diagnostic accuracy while computing exact
+                        <strong>TreeSHAP</strong> explanations in <strong>{winner_row['TreeSHAP Latency']}</strong>.
                     </p>
                 </div>
                 """,
@@ -547,10 +752,11 @@ with tab_bench:
             st.markdown(
                 """
                 <div class="clinical-card" style="height: 100%; margin-bottom: 0;">
-                    <h5 style="color: #a5b4fc; margin-top: 0;">3. Hybrid Safety-First Architecture</h5>
+                    <h5 style="color: #a5b4fc; margin-top: 0;">3. Safety-Constrained Clinical Speed</h5>
                     <p style="color: #94a3b8; font-size: 0.88rem; line-height: 1.5; margin-bottom: 0;">
-                        Any marginal accuracy gap vs. linear/boosting baselines is clinically secondary because the
-                        <strong>deterministic red-flag layer</strong> guarantees 100% emergency escalation without under-triage.
+                        Symmetrical oblivious trees resist overfitting on sparse 178-dimensional symptom vectors, train
+                        faster than Histogram Gradient Boosting (40.25s vs. 64.94s), and integrate seamlessly with the
+                        <strong>deterministic red-flag safety layer</strong>.
                     </p>
                 </div>
                 """,
@@ -558,16 +764,25 @@ with tab_bench:
             )
 
         st.markdown("<br/>", unsafe_allow_html=True)
-        display_df = bench_df[
+        st.markdown("##### 📋 Complete 7-Model Benchmark Table")
+
+        table_view = bench_df[
             [
                 "Model",
-                "Top-1 Accuracy (%)",
-                "Top-3 Accuracy (%)",
-                "Training Time (s)",
-                "Explainability",
+                "Category",
+                "Top-1 Accuracy",
+                "Top-3 Accuracy",
+                "Macro F1",
+                "Training Time",
+                "TreeSHAP Support",
                 "Status",
             ]
-        ]
-        st.dataframe(display_df, width="stretch", hide_index=True)
+        ].copy()
+        table_view["Top-1 Accuracy"] = table_view["Top-1 Accuracy"].map(lambda v: f"{v:.2f}%")
+        table_view["Top-3 Accuracy"] = table_view["Top-3 Accuracy"].map(lambda v: f"{v:.2f}%")
+        table_view["Macro F1"] = table_view["Macro F1"].map(lambda v: f"{v:.2f}%")
+        table_view["Training Time"] = table_view["Training Time"].map(lambda v: f"{v:.2f}s")
+
+        st.dataframe(table_view, width="stretch", hide_index=True)
 
 render_footer()
