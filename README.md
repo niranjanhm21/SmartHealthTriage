@@ -73,6 +73,24 @@ flowchart TD
 
 ---
 
+## Empirical Model Benchmarking & Selection
+
+Seven algorithms spanning linear models, tree ensembles, modern gradient-boosted decision trees, and deep neural networks were evaluated on the stratified split (**37,796 training records / 9,450 test records**, **178 binary symptom features**, **40 clinical classes**):
+
+| Model | Paradigm | Top-1 Accuracy | Top-3 Accuracy | Macro F1-Score | Train Time | `TreeSHAP` Support | SHAP Latency | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **CatBoost** | Oblivious Tree Boosting | **94.07%** | **99.80%** | **94.13%** | 40.25s | Yes | **0.0272s** | **Selected** |
+| **MLP Classifier** | Neural Network (DL Baseline) | 94.31% | 99.88% | 94.40% | 15.06s | No | N/A | Evaluated |
+| **Logistic Regression** | Linear Baseline | 94.06% | 99.78% | 94.13% | 21.68s | No | N/A | Evaluated |
+| **Gradient Boosting** | Histogram Boosting | 93.48% | 99.76% | 93.61% | 64.94s | Yes | 0.0822s | Evaluated |
+| **LightGBM** | Leaf-Wise Boosting | 93.27% | 99.72% | 93.39% | 12.35s | Yes | 0.1250s | Evaluated |
+| **XGBoost** | Extreme Gradient Boosting | 93.07% | 99.75% | 93.20% | 19.05s | Yes | 0.0256s | Evaluated |
+| **Random Forest** | Bagging Tree Ensemble | 91.42% | 96.84% | 91.75% | 1.01s | Yes | 0.0653s | Evaluated |
+
+**Why `CatBoostClassifier` Was Selected:** CatBoost achieved the highest accuracy among all `TreeSHAP`-compatible models (**94.07%** Top-1, **99.80%** Top-3, **94.13%** Macro F1), outperforming Random Forest (**+2.65%** Top-1) and XGBoost (**+1.00%** Top-1) while computing exact local symptom attributions in **27.2 ms (`0.0272s`)** via `shap.TreeExplainer`. `MLPClassifier` and `LogisticRegression` lack `TreeSHAP` support and were retained strictly as non-tree comparison baselines.
+
+---
+
 ## Technology Stack
 
 | Technology | Purpose |
@@ -80,10 +98,13 @@ flowchart TD
 | Python | Main programming language |
 | Pandas | Data handling and preprocessing |
 | NumPy | Numerical operations |
-| Scikit-learn | Machine learning |
-| SHAP | Explainable AI |
-| Streamlit | Interactive web application |
-| Altair | Data visualisation |
+| CatBoost | Selected oblivious-tree production classifier (`CatBoostClassifier`) |
+| XGBoost | Extreme gradient boosting benchmark (`XGBClassifier`) |
+| LightGBM | Leaf-wise gradient boosting benchmark (`LGBMClassifier`) |
+| Scikit-learn | Baseline models (`LogisticRegression`, `RandomForest`, `HistGradientBoosting`, `MLPClassifier`) and evaluation |
+| SHAP | Explainable AI (`TreeExplainer` / `TreeSHAP`) |
+| Streamlit | Multi-page interactive web application |
+| Altair | Interactive data and SHAP visualisation |
 | Joblib | Model loading and storage |
 | PyArrow | Parquet dataset support |
 
@@ -95,7 +116,13 @@ flowchart TD
 SmartHealthTriage/
 │
 ├── app/
-│   └── app.py
+│   ├── app.py
+│   ├── ui_utils.py
+│   ├── main.py
+│   └── pages/
+│       ├── 1_Patient_Intake.py
+│       ├── 2_Triage_Results.py
+│       └── 3_Visualizations.py
 │
 ├── src/
 │   ├── __init__.py
@@ -105,8 +132,10 @@ SmartHealthTriage/
 │
 ├── models/
 │   ├── best_model.joblib
+│   ├── catboost_model.joblib
 │   ├── random_forest_model.joblib
 │   ├── label_encoder.joblib
+│   ├── benchmark_results.json
 │   └── shap_test_patient.png
 │
 ├── datasets/
@@ -125,6 +154,7 @@ SmartHealthTriage/
 │
 ├── main.py
 ├── requirements.txt
+├── run_app.bat
 ├── README.md
 └── REPORT.md
 ```
